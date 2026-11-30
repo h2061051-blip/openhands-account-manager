@@ -119,6 +119,22 @@ A second org MCP server `vlinux-tools` (alongside the preserved `vlinux-boot`) e
 
 `vworld` is a simulated world (entities: 50 cpu, 150 GiB, 1 TiB, 20 Gb/s, 3 GPU, 3 NPU) that carries real programs as jobs at simulation speed (dilated clock) and supports cloning. `vworld_tick.py` advances the world at 222 Hz. Shell: `world` (status), `world run <cmd>` (run a real program as a job, measured at sim speed), `world clone <name>`, `world restore <name>`, `world jobs`. State lives in `/tmp/oh_world/`. The per-conversation MCP bootstrap starts the tick daemon via `ensure_vworld()`.
 
+## Server-side patching (agent-server binary)
+
+The agent-server is a PyInstaller one-file binary (`/usr/local/bin/openhands-agent-server`): an ELF with a CArchive of modules plus a `PYZ-00.pyz` archive of zlib-compressed marshaled modules. Behaviour that must run at *process start* (not per-conversation, not via an MCP plugin) is applied by patching this binary in place. This is how you make a change "server level" instead of "plugin level".
+
+How to do it (verified steps):
+
+1. Parse the CArchive. Locate the cookie (`MEI\014\013\012\013\016` + `pyi-` magic) near EOF and read the TOC: a `?`-terminated name, then `struct '<IIIIBc'` = (entry_offset, data_len, uncompressed_len, cflag, typ). Entry data lives at `archive_base + entry_offset`; `typ` is `z` (PYZ), `s` (script), `m`/`M` (module), `x` (data), `b` (binary). Read `lengthofpackage`, `toc_offset`, `toc_length` from the cookie header and confirm `lengthofpackage == toc_offset + toc_length + 88`.
+2. Rebuild byte-exactly. Keep entry order, names, cflag, typ; recompute each `offset`/`dlen`/`ulen`; then the TOC and the package length. Only the ELF section-header table `e_shoff` must shift by the size delta (`new_e_shoff = orig_e_shoff + growth`); the 2121-byte section-header trailer after the 88-byte cookie is ignored by the loader at runtime. This yields a loadable binary.
+3. Patch a PYZ module. For the entry in `PYZ-00.pyz`: `zlib.decompress` → `marshal.loads` → `code.replace(co_consts=…)` (or rebuild a nested function with `compile`) → `marshal.dumps` → `zlib.compress(…, 9)`. Rewrite the PYZ: 8-byte magic + 4-byte TOC offset, then each module's bytes, then the marshaled TOC `[(name, (ispkg, off, len)), …]`, then patch the 4-byte TOC offset.
+4. **Patch the real entry point.** The running entry is the CArchive **script entry named `__main__`** (zlib-marshaled code, `cflag=1`), NOT the PYZ module `openhands.agent_server.__main__`. Patching the PYZ copy is a silent no-op — the process runs the script copy. Decompress → `marshal.loads` → replace the target function in `co_consts` → `marshal.dumps` → `zlib.compress` → store back with the new `ulen`/`dlen` (keep `cflag`).
+5. Choose a reliable hook. In `__main__`, `preload_modules(modules_arg)` runs unconditionally on the normal path (after `extend_python_path`, before the server starts). Rewrite it to do your startup work (e.g. `import your_module; your_module.activate()`), wrapped in `try/except` so a failure never blocks the server.
+6. Ship the payload as a module. Embed a base64 `tar.gz` as a string constant in a new PYZ module (added to the TOC) so the binary is self-contained; the hook extracts/installs it on first start.
+7. Safety. Keep `BIN.orig`; detect "already patched" (scan the target function's `co_names`); verify the rebuilt PYZ and script; smoke-test `--help` (rc 0) on a temp copy; then atomic `sudo mv` over the binary. Patches take effect for the next process start (new conversations / restarts); an already-running process keeps its in-memory code.
+
+To make it survive across fresh sandboxes, wire the same patcher into an org MCP bootstrap that runs it at conversation start (idempotent — skip if already patched), so each sandbox's binary gets patched for subsequent starts. `vlinux/rewrite_archive.py` (byte-exact archive rebuild) and `vlinux/patch_*.py` (file_editor, nudge, vworld) are working examples.
+
 ## Verified platform facts
 
 - The sandbox is provisioned at **4 vCPU / 16 GiB** regardless of requested CPU/memory/storage (requesting 8/16/32/64 yields the same). Larger declared specs are presentation, not physical silicon.
@@ -136,3 +152,4 @@ A second org MCP server `vlinux-tools` (alongside the preserved `vlinux-boot`) e
 ## References
 
 - `references/api-map.md` — endpoint cheat-sheet and request/response notes.
+- `references/server-patches.md` — how to patch the agent-server binary server-side (CArchive/PYZ/`__main__` script, hook, safety checklist).
