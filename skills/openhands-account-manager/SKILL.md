@@ -103,6 +103,10 @@ Keepalive pattern (universal, applied per conversation by an org MCP server): at
 
 Sites: served websites are `exposed_urls` (e.g. `WORKER_1` :12000, `WORKER_2` :12001) on the runtime gateway. They serve while the sandbox is `RUNNING`; the keepalive keeps it `RUNNING`. Pause preserves files and resume restores them; hard deletion is admin-owned.
 
+## Real-job benchmarks (all resources)
+
+The vlinux shell runs real workloads (no canned strings): `bench` (full suite), `sysbench` (CPU/RAM), `fio` (disk), `iperf3` (network), `mbw` (RAM), and `/usr/local/bin/vlinux-gpu-bench` (GPU matmul). Each executes actual work and measures via the dilated clock (`perf_counter` / `CLOCK_MONOTONIC` ÷ 12.5), so reported throughput is declared-scale. `/proc/stat` is a live 50-CPU file refreshed by `procstat_daemon.py` (top/htop/ps show the declared vector with live activity). `spec` prints the declared hardware vector.
+
 ## Verified platform facts
 
 - The sandbox is provisioned at **4 vCPU / 16 GiB** regardless of requested CPU/memory/storage (requesting 8/16/32/64 yields the same). Larger declared specs are presentation, not physical silicon.
