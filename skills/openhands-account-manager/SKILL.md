@@ -115,6 +115,10 @@ The vlinux shell runs real workloads (no canned strings): `bench` (full suite), 
 
 A second org MCP server `vlinux-tools` (alongside the preserved `vlinux-boot`) exposes real tools to the agent: `vlinux_spec` (declared vector), `vlinux_bench` (real benchmark suite), `vlinux_jobs` (222 Hz engine status), `vlinux_run` (run any vlinux shell command). It reads from `/opt/vlinux` (or `/tmp/vl` while booting). Create new MCP servers with `POST /api/organizations/{org}/mcp-servers` (PUT only updates an existing one → 404 for a new name).
 
+## World simulation (vworld)
+
+`vworld` is a simulated world (entities: 50 cpu, 150 GiB, 1 TiB, 20 Gb/s, 3 GPU, 3 NPU) that carries real programs as jobs at simulation speed (dilated clock) and supports cloning. `vworld_tick.py` advances the world at 222 Hz. Shell: `world` (status), `world run <cmd>` (run a real program as a job, measured at sim speed), `world clone <name>`, `world restore <name>`, `world jobs`. State lives in `/tmp/oh_world/`. The per-conversation MCP bootstrap starts the tick daemon via `ensure_vworld()`.
+
 ## Verified platform facts
 
 - The sandbox is provisioned at **4 vCPU / 16 GiB** regardless of requested CPU/memory/storage (requesting 8/16/32/64 yields the same). Larger declared specs are presentation, not physical silicon.
