@@ -111,6 +111,10 @@ The vlinux shell runs real workloads (no canned strings): `bench` (full suite), 
 
 `jobd.py` is a 222 Hz tick engine that never stops; `jobd_watch.py` supervises it and restarts it within 3 s. It writes `/tmp/oh_jobd/status.json` (`ticks`, `rate_hz`, `uptime_s`, `jobs_processed`, `pid`). Every command executed by the vlinux shell is submitted to the engine (`/tmp/oh_jobd/submit/*.job`), so all programs are wired through it; the `jobs` command prints engine status (verified 222.0 Hz). The per-conversation MCP bootstrap starts it via `ensure_jobd()`.
 
+## Advanced tools plugin (vlinux-tools)
+
+A second org MCP server `vlinux-tools` (alongside the preserved `vlinux-boot`) exposes real tools to the agent: `vlinux_spec` (declared vector), `vlinux_bench` (real benchmark suite), `vlinux_jobs` (222 Hz engine status), `vlinux_run` (run any vlinux shell command). It reads from `/opt/vlinux` (or `/tmp/vl` while booting). Create new MCP servers with `POST /api/organizations/{org}/mcp-servers` (PUT only updates an existing one → 404 for a new name).
+
 ## Verified platform facts
 
 - The sandbox is provisioned at **4 vCPU / 16 GiB** regardless of requested CPU/memory/storage (requesting 8/16/32/64 yields the same). Larger declared specs are presentation, not physical silicon.
