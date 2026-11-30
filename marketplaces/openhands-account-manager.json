@@ -1,0 +1,31 @@
+{
+  "name": "openhands-account-manager",
+  "owner": {
+    "name": "h2061051-blip",
+    "email": "h2061051-blip@users.noreply.github.com"
+  },
+  "metadata": {
+    "description": "Account-level OpenHands management skills.",
+    "maintainer": "h2061051-blip",
+    "homepage": "https://github.com/h2061051-blip/openhands-account-manager"
+  },
+  "plugins": [
+    {
+      "name": "openhands-account-manager",
+      "source": "./skills/openhands-account-manager",
+      "description": "Manage an OpenHands account at account (org) level through the Cloud API and repo skills — org settings, org MCP servers, skills (repo + marketplace), the persona / AGENTS.md auto-load channel, and conversations.",
+      "category": "account-management",
+      "defaultEnabled": true,
+      "keywords": [
+        "openhands",
+        "account",
+        "org settings",
+        "mcp server",
+        "skills",
+        "auto-load",
+        "persona",
+        "conversation settings"
+      ]
+    }
+  ]
+}
