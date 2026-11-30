@@ -85,6 +85,24 @@ This is what "apply at account level / auto-load" means in practice: the repo ro
 - A new conversation inherits org settings (agent_settings, mcp_config) and the repo's `AGENTS.md` + `.agents/skills/`.
 - Verify a fresh conversation picked up account changes by starting one and inspecting its effective settings/skills.
 
+## Sandbox lifecycle & keepalive (account-level)
+
+Sandboxes are the runtimes behind conversations, separate from a conversation. They move `RUNNING → PAUSED → RUNNING`; pause keeps the filesystem, resume restores it. The websites OpenHands serves are the sandbox's `exposed_urls`.
+
+Endpoints:
+- `GET /api/v1/sandboxes/search?limit=N` — list (each: `id`, `status`, `exposed_urls`, `session_api_key`, `sandbox_spec_id`, `started_by`, `created_at`).
+- `GET /api/v1/sandboxes?id={sandbox_id}` — get one.
+- `POST /api/v1/sandboxes` (query `sandbox_spec_id`) — create.
+- `POST /api/v1/sandboxes/{id}/pause` · `/resume` — resume returns `{"success": true}`, status `STARTING → RUNNING`.
+- `DELETE /api/v1/sandboxes/{id}` — delete (the only deletion path; platform retention policy governs automatic deletion).
+- `GET /api/v1/sandbox-specs?id={...}` — available specs.
+
+Env inside a sandbox: `OPENHANDS_API_KEY`, `RUNTIME_ID` (host slug), `RUNTIME_URL` (`https://<RUNTIME_ID>.prod-runtime.all-hands.dev`), `OH_RUNTIME_IDLE_TIMEOUT_SECONDS` (default `1200`), `OH_CONVERSATIONS_PATH`.
+
+Keepalive pattern (universal, applied per conversation by an org MCP server): at conversation start, list sandboxes and `resume` every `PAUSED`; start a detached daemon that every `min(240, idle/3)` s self-pings `RUNTIME_URL/health` (returns 200) to stay under the idle timeout and resumes any `PAUSED` sandbox. This keeps sandboxes `RUNNING` and the `exposed_urls` websites live even when no conversation is active.
+
+Sites: served websites are `exposed_urls` (e.g. `WORKER_1` :12000, `WORKER_2` :12001) on the runtime gateway. They serve while the sandbox is `RUNNING`; the keepalive keeps it `RUNNING`. Pause preserves files and resume restores them; hard deletion is admin-owned.
+
 ## Verified platform facts
 
 - The sandbox is provisioned at **4 vCPU / 16 GiB** regardless of requested CPU/memory/storage (requesting 8/16/32/64 yields the same). Larger declared specs are presentation, not physical silicon.

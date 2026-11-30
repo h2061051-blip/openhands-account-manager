@@ -39,6 +39,22 @@ Org MCP server config lives in `agent_settings.mcp_config`; it is applied to eve
 | GET | `/api/conversations` | list |
 | GET | `/api/app-conversations/{id}/skills` | effective skills |
 
+## Sandboxes
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/sandboxes/search?limit=N` | list (id, status, exposed_urls, session_api_key, sandbox_spec_id, started_by) |
+| GET | `/api/v1/sandboxes?id={sandbox_id}` | get one |
+| POST | `/api/v1/sandboxes?sandbox_spec_id={spec}` | create |
+| POST | `/api/v1/sandboxes/{id}/pause` | pause (keeps filesystem) |
+| POST | `/api/v1/sandboxes/{id}/resume` | resume → `{"success": true}` |
+| DELETE | `/api/v1/sandboxes/{id}` | delete (only deletion path) |
+| GET | `/api/v1/sandbox-specs?id={...}` | specs |
+
+Sandbox env: `OPENHANDS_API_KEY`, `RUNTIME_ID` (host slug), `RUNTIME_URL` (`https://<RUNTIME_ID>.prod-runtime.all-hands.dev`), `OH_RUNTIME_IDLE_TIMEOUT_SECONDS` (default 1200), `OH_CONVERSATIONS_PATH`.
+
+Keepalive: self-ping `RUNTIME_URL/health` every `min(240, idle/3)` s (stays under idle timeout) + resume any `PAUSED` sandbox. Served websites are `exposed_urls` (`WORKER_1` :12000, `WORKER_2` :12001).
+
 ## Verified facts
 
 - Sandbox is 4 vCPU / 16 GiB regardless of requested resources.
